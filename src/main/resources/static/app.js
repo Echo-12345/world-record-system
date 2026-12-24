@@ -219,7 +219,8 @@ async function renderSubmit(recordId) {
   pendingEvidences = [];
   $app.innerHTML = '<h1>发起挑战</h1><div class="card"><form onsubmit="return App.submitApplication(event)">' +
     '<label>目标纪录</label><select name="recordId" id="recSel"></select>' +
-    '<label>挑战成绩</label><input name="challengeValue" required placeholder="例如 4分00秒">' +
+    '<label>挑战成绩</label><input name="challengeValue" required placeholder="请输入实际挑战成绩">' +
+    '<p class="muted" id="currentRecordTip">当前纪录成绩：</p>' +
     '<label>挑战描述</label><textarea name="description"></textarea>' +
     '<label>证据材料（可选，先上传后提交）</label>' +
     '<div class="upload-row"><input type="file" id="evFile"><button type="button" class="btn" onclick="App.uploadEvidence()">上传证据</button></div>' +
@@ -227,10 +228,21 @@ async function renderSubmit(recordId) {
     '<button class="btn primary" type="submit" style="margin-top:14px">提交申请</button></form></div>';
   try {
     const records = await api('/api/records');
-    document.getElementById('recSel').innerHTML = records.map(function (r) {
+    const recSel = document.getElementById('recSel');
+    recSel.innerHTML = records.map(function (r) {
       return '<option value="' + r.id + '"' + (String(r.id) === String(recordId) ? ' selected' : '') + '>' +
         esc(r.title) + '（' + esc(r.recordValue) + (r.unit ? esc(r.unit) : '') + '）</option>';
     }).join('');
+    const refreshRecordTip = function () {
+      const tip = document.getElementById('currentRecordTip');
+      const selectedId = Number(recSel.value);
+      const selected = records.find(function (r) { return Number(r.id) === selectedId; });
+      tip.textContent = selected
+        ? ('当前纪录成绩：' + selected.recordValue + (selected.unit || '') + '，请输入你实际测得的成绩')
+        : '当前纪录成绩：';
+    };
+    recSel.onchange = refreshRecordTip;
+    refreshRecordTip();
   } catch (e) { toast(e.message); }
 }
 async function uploadEvidence() {
@@ -261,9 +273,14 @@ async function submitApplication(e) {
   e.preventDefault();
   const f = e.target;
   try {
+    const challengeValue = f.challengeValue.value.trim();
+    if (!challengeValue || challengeValue.indexOf('例如') !== -1) {
+      toast('请输入实际挑战成绩，不要填写示例');
+      return false;
+    }
     const body = {
       recordId: Number(f.recordId.value),
-      challengeValue: f.challengeValue.value,
+      challengeValue: challengeValue,
       description: f.description.value,
       evidences: pendingEvidences
     };
