@@ -1,0 +1,48 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: world-record-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change_this_root_password}
+      MYSQL_DATABASE: world_record_system
+      MYSQL_USER: ${MYSQL_USER:-record_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-change_this_db_password}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./deploy/mysql/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./deploy/mysql/02_seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    expose:
+      - "3306"
+
+  app:
+    build: .
+    container_name: world-record-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      PORT: 8080
+      DB_URL: jdbc:mysql://mysql:3306/world_record_system?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+      DB_USERNAME: ${MYSQL_USER:-record_user}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-change_this_db_password}
+      JWT_SECRET: ${JWT_SECRET:-change-this-jwt-secret-to-a-long-random-string-at-least-32-bytes}
+      UPLOAD_DIR: /app/upload
+    ports:
+      - "8080:8080"
+    volumes:
+      - upload_data:/app/upload
+
+volumes:
+  mysql_data:
+  upload_data:

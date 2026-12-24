@@ -1,0 +1,10 @@
+.idea
+.git
+.gitignore
+target
+upload
+docs
+*.md
+mvnw
+mvnw.cmd
+.mvn
