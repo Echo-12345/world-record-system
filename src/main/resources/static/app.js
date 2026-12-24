@@ -311,23 +311,26 @@ async function renderPending() {
   } catch (e) { toast(e.message); }
 }
 function pendingRow(a) {
-  const evs = (a.evidences || []).map(function (e) { return e.fileName; }).join('、') || '无';
+  const evs = (a.evidences || []).map(function (e) {
+    return '<button type="button" class="ev-link" onclick="App.downloadEvidence(' + e.id + ')">' + esc(e.fileName) + '</button>';
+  }).join('、');
   return '<div class="card">' +
     '<div class="row"><div><strong>#' + a.id + '</strong> ' + esc(a.recordTitle || '') +
     ' <span class="badge ' + (STATUS_CLASS[a.status] || '') + '">' + (STATUS[a.status] || a.status) + '</span></div>' +
     '<div>' +
     (a.status === 'SUBMITTED' ? '<button class="btn" onclick="App.acceptReview(' + a.id + ')">受理</button> ' : '') +
     '<button class="btn primary" onclick="App.openCertify(' + a.id + ')">认证裁决</button></div></div>' +
-    '<div class="meta">挑战成绩：' + esc(a.challengeValue) + ' · 证据：' + esc(evs) + '</div></div>';
+    '<div class="meta">挑战成绩：' + esc(a.challengeValue) + ' · 证据：' + (evs || '无') + '</div></div>';
 }
 async function acceptReview(id) {
   try { await api('/api/applications/' + id + '/review', { method: 'PUT' }); toast('已受理'); renderPending(); }
   catch (e) { toast(e.message); }
 }
-function openCertify(id) {
+async function openCertify(id) {
   const modal = document.createElement('div');
   modal.className = 'modal';
   modal.innerHTML = '<div class="modal-box"><h3>认证裁决 #' + id + '</h3>' +
+    '<div id="certEvidence" class="meta" style="margin-bottom:8px">证据加载中...</div>' +
     '<form onsubmit="return App.certifySubmit(event, ' + id + ')">' +
     '<label>裁决结果</label><select name="decision"><option value="APPROVED">通过</option><option value="REJECTED">驳回</option></select>' +
     '<label>认证成绩（通过时填写）</label><input name="certifiedValue" placeholder="例如 4分00秒">' +
@@ -335,6 +338,20 @@ function openCertify(id) {
     '<div class="row" style="margin-top:14px"><button class="btn primary" type="submit">提交裁决</button>' +
     '<button class="btn" type="button" onclick="this.closest(\'.modal\').remove()">取消</button></div></form></div>';
   document.body.appendChild(modal);
+  try {
+    const detail = await api('/api/applications/' + id);
+    const box = modal.querySelector('#certEvidence');
+    if (box) {
+      box.innerHTML = (detail.evidences || []).length
+        ? '证据：' + detail.evidences.map(function (e) {
+            return '<button type="button" class="ev-link" onclick="App.downloadEvidence(' + e.id + ')">' + esc(e.fileName) + '</button>';
+          }).join('、')
+        : '证据：无';
+    }
+  } catch (e) {
+    const box = modal.querySelector('#certEvidence');
+    if (box) box.innerHTML = '证据：加载失败';
+  }
 }
 async function certifySubmit(e, id) {
   e.preventDefault();
@@ -488,6 +505,40 @@ async function markRead(id) {
   catch (e) { toast(e.message); }
 }
 
+async function downloadEvidence(id) {
+  try {
+    const headers = {};
+    if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
+    const res = await fetch('/api/evidence/' + id + '/download', { headers: headers });
+    if (res.status === 401) { doLogout(); toast('未登录或登录已失效'); return; }
+    if (!res.ok) {
+      let msg = '下载失败';
+      try { const j = await res.json(); msg = j.message || msg; } catch (err) {}
+      toast(msg);
+      return;
+    }
+    const blob = await res.blob();
+    const disposition = res.headers.get('Content-Disposition') || '';
+    let filename = 'evidence';
+    const star = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+    if (star) {
+      filename = decodeURIComponent(star[1]);
+    } else {
+      const plain = disposition.match(/filename="?([^";]+)"?/i);
+      if (plain) filename = plain[1];
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+  } catch (e) {
+    toast(e.message);
+  }
+}
 window.App = {
   logout: doLogout, loginSubmit: loginSubmit, registerSubmit: registerSubmit,
   showLoginForm: showLoginForm, showRegisterForm: showRegisterForm,
@@ -495,7 +546,7 @@ window.App = {
   uploadEvidence: uploadEvidence, removeEvidence: removeEvidence, submitApplication: submitApplication,
   withdraw: withdraw, acceptReview: acceptReview, openCertify: openCertify, certifySubmit: certifySubmit,
   addCategory: addCategory, editCategory: editCategory, deleteCategory: deleteCategory,
-  changeRole: changeRole, changeStatus: changeStatus, addRecord: addRecord, markRead: markRead
+  changeRole: changeRole, changeStatus: changeStatus, addRecord: addRecord, markRead: markRead, downloadEvidence: downloadEvidence
 };
 
 async function loginSubmit(e) {
