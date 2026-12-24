@@ -517,6 +517,13 @@ async function downloadEvidence(id) {
       toast(msg);
       return;
     }
+    const contentType = res.headers.get('Content-Type') || '';
+    if (contentType.indexOf('application/json') !== -1) {
+      let msg = '下载失败';
+      try { const j = await res.json(); msg = j.message || msg; } catch (err) {}
+      toast(msg);
+      return;
+    }
     const blob = await res.blob();
     const disposition = res.headers.get('Content-Disposition') || '';
     let filename = 'evidence';
