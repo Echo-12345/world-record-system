@@ -57,13 +57,13 @@ public class CertificationService {
             throw new BusinessException("裁决结果不能为空");
         }
 
-        // 裁决前校验证据文件 SHA-256，防篡改
-        verifyEvidence(app);
-
         Record old = recordMapper.selectById(app.getRecordId());
         LocalDateTime now = LocalDateTime.now();
 
         if ("APPROVED".equalsIgnoreCase(req.getDecision())) {
+            // 只有认证通过才强制校验证据文件 SHA-256；驳回不受证据篡改影响
+            verifyEvidence(app);
+
             Record record = new Record();
             record.setCategoryId(old != null ? old.getCategoryId() : null);
             record.setTitle(old != null ? old.getTitle() : "新纪录");
