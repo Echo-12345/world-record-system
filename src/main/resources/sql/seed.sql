@@ -14,4 +14,4 @@ INSERT INTO sys_user (username, password, real_name, email, phone, role, status)
 ('admin', '$2b$10$08xloItz/z48TJy38J1hneRNTO1vp5omOhe2WE4hwEzC/.2uPSazK', '管理员', 'admin@example.com', '13800000003', 'ADMIN', 1);
 
 INSERT INTO record (category_id, title, record_value, unit, holder_name, achieved_date, status, publish_time) VALUES
-(1, '平板支撑最长时间', '3分28秒', '秒', '王五', '2025-01-01', 'PUBLISHED', '2025-01-02 10:00:00');
+(1, '平板支撑最长时间', '3分28秒', NULL, '王五', '2025-01-01', 'PUBLISHED', '2025-01-02 10:00:00');
