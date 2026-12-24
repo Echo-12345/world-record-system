@@ -8,6 +8,7 @@ import com.example.javaproject.entity.ChallengeApplication;
 import com.example.javaproject.entity.Evidence;
 import com.example.javaproject.entity.Notification;
 import com.example.javaproject.entity.Record;
+import com.example.javaproject.entity.SysUser;
 import com.example.javaproject.exception.BusinessException;
 import com.example.javaproject.mapper.AuditLogMapper;
 import com.example.javaproject.mapper.CertificationRecordMapper;
@@ -15,6 +16,7 @@ import com.example.javaproject.mapper.ChallengeApplicationMapper;
 import com.example.javaproject.mapper.EvidenceMapper;
 import com.example.javaproject.mapper.NotificationMapper;
 import com.example.javaproject.mapper.RecordMapper;
+import com.example.javaproject.mapper.SysUserMapper;
 import com.example.javaproject.util.HashUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -39,6 +41,8 @@ public class CertificationService {
     private NotificationMapper notificationMapper;
     @Autowired
     private AuditLogMapper auditLogMapper;
+    @Autowired
+    private SysUserMapper sysUserMapper;
 
     @Transactional
     public Record certify(Long adjudicatorId, Long applicationId, CertificationRequest req) {
@@ -65,7 +69,14 @@ public class CertificationService {
             record.setTitle(old != null ? old.getTitle() : "新纪录");
             record.setUnit(old != null ? old.getUnit() : null);
             record.setRecordValue(req.getCertifiedValue() != null ? req.getCertifiedValue() : app.getChallengeValue());
-            record.setHolderName(app.getApplicantId() != null ? String.valueOf(app.getApplicantId()) : null);
+            SysUser applicant = app.getApplicantId() != null ? sysUserMapper.selectById(app.getApplicantId()) : null;
+            if (applicant != null && applicant.getRealName() != null && !applicant.getRealName().isBlank()) {
+                record.setHolderName(applicant.getRealName());
+            } else if (applicant != null && applicant.getUsername() != null && !applicant.getUsername().isBlank()) {
+                record.setHolderName(applicant.getUsername());
+            } else {
+                record.setHolderName(app.getApplicantId() != null ? String.valueOf(app.getApplicantId()) : null);
+            }
             record.setAchievedDate(now.toLocalDate());
             record.setStatus("PENDING");
             recordMapper.insert(record);
